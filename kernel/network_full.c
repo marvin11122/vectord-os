@@ -253,9 +253,11 @@ static u32 net_errors = 0;
 /* Ping statistics */
 static u32 ping_sent = 0;
 static u32 ping_received = 0;
+/* TODO: Implement ping statistics tracking
 static u32 ping_min_time = 0xFFFFFFFF;
 static u32 ping_max_time = 0;
 static u32 ping_total_time = 0;
+*/
 
 /* ═══════════════════════════════════════════════════════════════════════
  * UTILITY FUNCTIONS
@@ -808,7 +810,7 @@ void icmp_echo_request(ip_addr_t dst, u16 id, u16 seq) {
     hdr->id = htons(id);
     hdr->sequence = htons(seq);
     
-    for (int i = sizeof(icmp_header_t); i < sizeof(packet); i++) {
+    for (unsigned int i = sizeof(icmp_header_t); i < sizeof(packet); i++) {
         packet[i] = i;
     }
     
@@ -829,7 +831,7 @@ void icmp_echo_reply(ip_addr_t src, u16 id, u16 seq) {
     hdr->id = htons(id);
     hdr->sequence = htons(seq);
     
-    for (int i = sizeof(icmp_header_t); i < sizeof(packet); i++) {
+    for (unsigned int i = sizeof(icmp_header_t); i < sizeof(packet); i++) {
         packet[i] = i;
     }
     

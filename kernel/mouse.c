@@ -114,6 +114,22 @@ static u8 mouse_receive(void) {
     return inb(0x60);
 }
 
+static void ps2_configure(void) {
+    outb(0x64, 0xAE);
+    outb(0x64, 0xA8);
+    outb(0x64, 0x20);
+    mouse_wait_input();
+    u8 config = inb(0x60);
+    config |= 0x03;
+    config |= 0x20;
+    outb(0x64, 0x60);
+    mouse_wait_output();
+    outb(0x60, config);
+    for (int i = 0; i < 10000 && (inb(0x64) & 0x01); i++) {
+        inb(0x60);
+    }
+}
+
 /* ═══════════════════════════════════════════════════════════════════════
  * MOUSE INITIALIZATION
  * ═══════════════════════════════════════════════════════════════════════ */
@@ -129,6 +145,7 @@ int mouse_init(void) {
     mouse.present = 0;
     
     /* Enable PS/2 mouse port */
+    ps2_configure();
     mouse_wait_output();
     outb(0x64, 0xA8);    /* Enable mouse */
     
@@ -159,7 +176,8 @@ int mouse_init(void) {
     mouse_receive();  /* ACK */
     mouse_send(100);  /* 100 Hz */
     mouse_receive();  /* ACK */
-    
+
+    outb(0xA1, inb(0xA1) & (u8)~0x02);
     mouse.present = 1;
     mouse_byte_count = 0;
     

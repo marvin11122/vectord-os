@@ -5,6 +5,10 @@
 
 #include "../include/vecord.h"
 
+#ifndef VECTORD_DEFAULT_GUI
+#define VECTORD_DEFAULT_GUI 0
+#endif
+
 /* RTC time structure (from rtc.c) */
 typedef struct {
     u16 year;
@@ -1044,6 +1048,21 @@ void keyboard_init(void) {
     outb(0x21, inb(0x21) & ~0x02);
 }
 
+static int boot_arg_present(u32 magic, u32 info, const char *needle) {
+    if (magic != 0x2BADB002 || info == 0) return 0;
+    const char *cmdline = (const char *)(*(u32 *)(info + 8));
+    if (cmdline == 0) return 0;
+    u32 i = 0;
+    u32 j = 0;
+    while (cmdline[i]) {
+        if (needle[j] == 0) return 1;
+        if (cmdline[i] == needle[j]) j++;
+        else j = 0;
+        i++;
+    }
+    return needle[j] == 0;
+}
+
 /* ═══════════════════════════════════════════════════════════════════════
  * STRING UTILITIES
  * ═══════════════════════════════════════════════════════════════════════ */
@@ -1100,6 +1119,18 @@ static vfs_file_t* vfs_find(const char *name) {
  * SHELL COMMANDS
  * ═══════════════════════════════════════════════════════════════════════ */
 
+static void gfx_safe_demo(void) {
+    vga_gfx_set_mode13h();
+    vga_gfx_set_palette();
+    vga_gfx_clear(0x01);
+    vga_gfx_fill_rect(20, 20, 280, 160, 0x02);
+    vga_gfx_draw_rect(20, 20, 280, 160, 0x0F);
+    vga_gfx_draw_string(48, 70, "VECTORD OS", 0x0F);
+    vga_gfx_draw_string(42, 90, "VGA GRAPHICS READY", 0x0E);
+    vga_gfx_draw_string(36, 120, "AKASHA x64 / 32", 0x0B);
+    serial_puts("[GFX] VGA mode 13h demo rendered\n");
+}
+
 static void cmd_help(void) {
     serial_puts("VECTORD OS Commands:\n");
     serial_puts("  help              - Show this help\n");
@@ -1112,6 +1143,7 @@ static void cmd_help(void) {
     serial_puts("  clear             - Clear screen\n");
     serial_puts("  reboot            - Reboot system\n");
     serial_puts("  neural status     - Neural network status\n");
+    serial_puts("  mouse status      - PS/2 mouse status\n");
     serial_puts("  ai <query>        - Query Akasha knowledge base\n");
     serial_puts("  ai learn <n> <t>  - Ingest knowledge concept\n");
     serial_puts("  ai stats          - Vector AI statistics\n");
@@ -1372,6 +1404,8 @@ static void process_command(const char *cmd) {
         } else {
             serial_puts("Usage: neural status\n");
         }
+    } else if (strcmp(command, "mouse") == 0) {
+        mouse_print_status();
     } else if (strcmp(command, "ai") == 0) {
         if (!arg) {
             serial_puts("Usage: ai <query>\n");
@@ -1454,7 +1488,7 @@ static void process_command(const char *cmd) {
         serial_puts("  DISPI BPP:"); serial_putdec(vbe_read(3)); serial_puts("\n");
         serial_puts("  DISPI EN: 0x"); serial_puthex(vbe_read(4)); serial_puts("\n");
     } else if (strcmp(command, "gui") == 0) {
-        gfx_run();
+        gfx_safe_demo();
     } else if (strcmp(command, "dumpfb") == 0) {
         /* Downsample framebuffer to ASCII art */
         if (!vbe_info.present || !vbe_info.base) {
@@ -1577,6 +1611,7 @@ static void process_command(const char *cmd) {
 
 static void shell_update(void) {
     int c = serial_getchar();
+    if (c == -1) c = keyboard_getchar();
     if (c == -1) return;
     if (c == 10 || c == 13) {
         cmd_buffer[cmd_pos] = 0;
@@ -1647,6 +1682,10 @@ void irq_handler(struct interrupt_frame *frame) {
     if (frame->int_no == 33) {
         u8 scancode = inb(0x60);
         keyboard_handler(scancode);
+    }
+    if (frame->int_no == 44) {
+        u8 scancode = inb(0x60);
+        mouse_irq_handler(scancode);
     }
     
     /* Send EOI */
@@ -1798,12 +1837,10 @@ u32 get_ticks(void) {
  * ═══════════════════════════════════════════════════════════════════════ */
 
 void kernel_main(u32 magic, u32 mboot_addr) {
-    (void)magic;
-    (void)mboot_addr;
-    
     /* Initialize serial for debugging */
     serial_init();
     log_msg("Serial initialized\n");
+    int graphical_boot = VECTORD_DEFAULT_GUI;
 
     /* Enable SSE early (some optimized code paths use XMM registers) */
     serial_puts("[BOOT] Enabling FPU/SSE2... ");
@@ -1814,6 +1851,7 @@ void kernel_main(u32 magic, u32 mboot_addr) {
         serial_puts("HALT (no SSE2)\n");
         asm volatile ("cli; hlt");
     }
+    graphical_boot = VECTORD_DEFAULT_GUI || boot_arg_present(magic, mboot_addr, "gui");
     
     serial_puts("\n\n");
     serial_puts("╔══════════════════════════════════════════════════════════════╗\n");
@@ -1821,6 +1859,13 @@ void kernel_main(u32 magic, u32 mboot_addr) {
     serial_puts("║                 Serial Mode Boot                            ║\n");
     serial_puts("╚══════════════════════════════════════════════════════════════╝\n\n");
     
+    serial_puts("\n        .-^\"-.\n       /  o o  \\\n      |    ^    |\n       \\  '-'  /\n        '-----'\n");
+    serial_puts("FREE INFORMATION FOR ALL SEXY GS\n");
+    serial_puts("The map is not the territory, but curiosity still redraws it.\n");
+    serial_puts("\n    .-\"\"\"-.        .-\"\"\"-.\n   /  o   o  \\      /  o   o  \\\n  |    _    |    |    _    |\n   \\  '-'  /      \\  '-'  /\n    '-----'        '-----'\n");
+    serial_puts("SOSSAGE: SIGNAL LOST // KEEP THE SIGNAL ALIVE\n");
+    serial_puts("When the map ends, the signal begins.\n\n");
+
     /* Boot sequence */
     serial_puts("[BOOT] Initializing GDT... ");
     gdt_init();
@@ -1841,6 +1886,9 @@ void kernel_main(u32 magic, u32 mboot_addr) {
     serial_puts("[BOOT] Initializing keyboard (PS/2)... ");
     keyboard_init();
     serial_puts("OK\n");
+    serial_puts("[BOOT] Initializing mouse (PS/2)... ");
+    if (mouse_init() == 0) serial_puts("OK\n");
+    else serial_puts("unavailable\n");
     
     serial_puts("[BOOT] Initializing neural hardware optimizer... ");
     neural_hw_init();
@@ -1901,6 +1949,10 @@ void kernel_main(u32 magic, u32 mboot_addr) {
     }
     
     serial_puts("Type 'help' for available commands.\n\n");
+    if (graphical_boot) {
+        serial_puts("[BOOT] Launching VBE desktop...\n");
+        gfx_safe_demo();
+    }
     
     /* Show shell prompt */
     print_prompt();

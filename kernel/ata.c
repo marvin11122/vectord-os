@@ -90,6 +90,7 @@ static void ata_delay(u16 ctrl) {
 }
 
 static int ata_wait_busy(u16 base, u16 ctrl, int timeout_ms) {
+    (void)ctrl; /* Control register not used in this implementation */
     for (int i = 0; i < timeout_ms * 100; i++) {
         u8 status = inb(base + ATA_REG_STATUS);
         if (!(status & ATA_SR_BSY)) {
@@ -102,6 +103,7 @@ static int ata_wait_busy(u16 base, u16 ctrl, int timeout_ms) {
 }
 
 static int ata_wait_drq(u16 base, u16 ctrl, int timeout_ms) {
+    (void)ctrl; /* Control register not used in this implementation */
     for (int i = 0; i < timeout_ms * 100; i++) {
         u8 status = inb(base + ATA_REG_STATUS);
         if (status & ATA_SR_ERR) return -1;

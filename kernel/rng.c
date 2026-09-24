@@ -38,11 +38,13 @@ static struct {
  * RDRAND/RDSEED INSTRUCTIONS
  * ═══════════════════════════════════════════════════════════════════════ */
 
+/* TODO: Use when 16-bit random values needed
 static int rdrand16(u16 *val) {
     u8 ok;
     asm volatile ("rdrand %0; setc %1" : "=r"(*val), "=qm"(ok));
     return ok;
 }
+*/
 
 static int rdrand32(u32 *val) {
     u8 ok;

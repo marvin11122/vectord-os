@@ -279,7 +279,7 @@ int rtl8139_init(u16 io_base, u8 irq, pci_device_t *pci) {
         (0 << 0)   |  /* 8-byte DMA burst */
         (0 << 8)   |  /* CRC auto-append */
         (0 << 16)  |  /* No max DMA burst size */
-        (0 << 24));    /* No interframe gap
+        (0 << 24));    /* No interframe gap */
     
     /* Enable RX and TX */
     rtl8139_writeb(RTL8139_CMD, RTL8139_CMD_RX_ENABLE | RTL8139_CMD_TX_ENABLE);

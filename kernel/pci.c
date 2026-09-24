@@ -72,11 +72,13 @@ static u8 pci_config_read_byte(u8 bus, u8 slot, u8 func, u8 offset) {
     return (u8)((val >> ((offset & 3) * 8)) & 0xFF);
 }
 
+/* TODO: Implement PCI config write when needed
 static void pci_config_write(u8 bus, u8 slot, u8 func, u8 offset, u32 value) {
     u32 address = (u32)((bus << 16) | (slot << 11) | (func << 8) | (offset & 0xFC) | 0x80000000);
     outl(PCI_CONFIG_ADDRESS, address);
     outl(PCI_CONFIG_DATA, value);
 }
+*/
 
 /* ═══════════════════════════════════════════════════════════════════════
  * PCI DEVICE CHECK

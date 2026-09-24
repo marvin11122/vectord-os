@@ -26,6 +26,7 @@ int usb_controller_count = 0;
  * ═══════════════════════════════════════════════════════════════════════ */
 
 void usb_detect_controller(u16 vendor_id, u16 device_id, u8 prog_if, u32 bar0, u8 irq) {
+    (void)vendor_id; (void)device_id; /* Not used in current implementation */
     if (usb_controller_count >= USB_MAX_CONTROLLERS) return;
     
     usb_controller_t *ctrl = &usb_controllers[usb_controller_count];

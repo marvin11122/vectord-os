@@ -451,6 +451,7 @@ void hardware_print_info(void);
 void rtl8139_detect(pci_device_t *pci);
 void e1000_detect(pci_device_t *pci);
 int mouse_init(void);
+void mouse_irq_handler(u8 scancode);
 vec2_t mouse_get_position(void);
 u8 mouse_get_buttons(void);
 int keyboard_getchar(void);  /* kernel.c */
