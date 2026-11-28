@@ -85,6 +85,6 @@ qemu-system-i386 -kernel build/vectord-kernel.elf -vga std -display gtk -serial 
 
 ## Validation
 
-GitHub Actions builds both configured targets and checks their ELF/Multiboot headers and ISO outputs. A successful build validates compilation and packaging only; it does not establish that the OS boots correctly on every QEMU version or physical machine, nor that every listed subsystem is functional.
+A GitHub Actions workflow is configured to build both targets and check their ELF/Multiboot headers and ISO outputs. The pull-request run is still pending a successful runner execution. A successful build validates compilation and packaging only; it does not establish that the OS boots correctly on every QEMU version or physical machine, nor that every listed subsystem is functional.
 
 See [the repository audit](docs/REPOSITORY_AUDIT_2026-11.md) for the initial scope and documentation-integrity notes.
