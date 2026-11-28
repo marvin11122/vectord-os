@@ -54,7 +54,7 @@ make clean
 make ARCH=x86_64 iso64
 ```
 
-Run the bounded QEMU boot, frame-allocation, and cooperative scheduling smoke tests (requires `qemu-system-x86_64` and GNU `timeout`):
+Run the native memory/scheduler tests with `make host-test`. Run the bounded QEMU boot, frame-allocation, and cooperative scheduling smoke tests (requires `qemu-system-x86_64` and GNU `timeout`):
 
 ```sh
 make ARCH=x86_64 smoke64
