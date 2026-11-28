@@ -1,8 +1,4 @@
-typedef unsigned char u8;
-typedef unsigned short u16;
-typedef unsigned int u32;
-typedef unsigned long long u64;
-typedef int i32;
+#include "boot64_core.h"
 
 static volatile u16 *const vga_buffer = (volatile u16 *)0xB8000;
 static u32 vga_x;
@@ -295,6 +291,89 @@ static void mouse_status(void) {
     kmain_puts("\n");
 }
 
+static void memory_report(void) {
+    const boot64_memory_stats_t *stats = boot64_memory_stats();
+    if (!stats->ready) {
+        kmain_puts("PMM64: not ready\n");
+        return;
+    }
+    kmain_puts("Physical memory manager: READY\n");
+    kmain_puts("  Usable bytes: ");
+    kmain_puthex(stats->usable_bytes);
+    kmain_puts("\n  Free bytes:   ");
+    kmain_puthex(stats->free_bytes);
+    kmain_puts("\n  Max physical: ");
+    kmain_puthex(stats->max_physical_address);
+    kmain_puts("\n  Map entries:  ");
+    kmain_putdec(stats->map_entries);
+    kmain_puts("\n");
+}
+
+static void proc_demo_task(u64 argument) {
+    for (u32 tick = 1; tick <= 3; ++tick) {
+        kmain_puts("task ");
+        kmain_putdec((u32)argument);
+        kmain_puts(" tick ");
+        kmain_putdec(tick);
+        kmain_puts("\n");
+        proc64_yield();
+    }
+}
+
+static const char *proc_state_name(u32 state) {
+    if (state == PROC64_READY) return "READY";
+    if (state == PROC64_RUNNING) return "RUNNING";
+    if (state == PROC64_ZOMBIE) return "ZOMBIE";
+    return "FREE";
+}
+
+static void proc_list(void) {
+    proc64_info_t info;
+    kmain_puts("PROC64 tasks: ");
+    kmain_putdec(proc64_active_count());
+    kmain_puts("\n");
+    for (u32 slot = 0; slot < 16; ++slot) {
+        if (proc64_get_info(slot, &info) == 0 && info.state != PROC64_FREE) {
+            kmain_puts("  #");
+            kmain_putdec(info.id);
+            kmain_puts(" ");
+            kmain_puts(info.name);
+            kmain_puts(" ");
+            kmain_puts(proc_state_name(info.state));
+            kmain_puts(" switches=");
+            kmain_puthex(info.switches);
+            kmain_puts("\n");
+        }
+    }
+}
+
+static void proc_demo(void) {
+    int first = proc64_spawn("alpha", proc_demo_task, 1ULL);
+    int second = proc64_spawn("beta", proc_demo_task, 2ULL);
+    if (first < 0 || second < 0) {
+        kmain_puts("PROC64: task creation failed\n");
+        return;
+    }
+    kmain_puts("PROC64: spawned alpha and beta\n");
+    proc64_run();
+    kmain_puts("PROC64: demo complete\n");
+}
+
+static void memory_test(void) {
+    u64 frame = boot64_frame_alloc();
+    if (frame == 0ULL) {
+        kmain_puts("FRAME TEST: FAIL (no free frame)\n");
+        return;
+    }
+    kmain_puts("Frame allocated at ");
+    kmain_puthex(frame);
+    if (boot64_frame_free(frame) == 0) {
+        kmain_puts("\nFRAME TEST: PASS\n");
+    } else {
+        kmain_puts("\nFRAME TEST: FAIL (free rejected)\n");
+    }
+}
+
 static void akasha_status(void) {
     kmain_puts("AKASHA x64 bridge: READY\n");
     kmain_puts("Seed concepts: 3\n");
@@ -303,9 +382,17 @@ static void akasha_status(void) {
 
 static void execute_line(char *line) {
     if (line_equals(line, "help")) {
-        kmain_puts("Commands: help ver ai stats mouse status clear halt reboot\n");
+        kmain_puts("Commands: help ver mem mem test proc list proc demo ai stats mouse status clear halt reboot\n");
     } else if (line_equals(line, "ver")) {
-        kmain_puts("VECTORD OS x86-64 bridge 2026.1\n");
+        kmain_puts("VECTORD OS x86-64 memory/process core 2026.2\n");
+    } else if (line_equals(line, "mem") || line_equals(line, "mem stats")) {
+        memory_report();
+    } else if (line_equals(line, "mem test")) {
+        memory_test();
+    } else if (line_equals(line, "proc") || line_equals(line, "proc list")) {
+        proc_list();
+    } else if (line_equals(line, "proc demo")) {
+        proc_demo();
     } else if (line_equals(line, "ai stats") || line_equals(line, "ai")) {
         akasha_status();
     } else if (line_equals(line, "mouse status") || line_equals(line, "mouse")) {
@@ -346,9 +433,18 @@ static void process_input(int value) {
     }
 }
 
+extern u8 _kernel_start[];
+extern u8 _kernel_end[];
+
 void kernel64_main(u32 boot_magic, u32 boot_info) {
     serial_init();
     vga_clear();
+    int memory_result = boot64_memory_init(
+        (u64)boot_info,
+        (u64)(unsigned long)_kernel_start,
+        (u64)(unsigned long)_kernel_end
+    );
+    proc64_init();
     kmain_puts("\r\n\r\n=== VECTORD OS 64-bit Mode ===\r\n");
     kmain_puts("\r\n        .-^\"-.\r\n       /  o o  \\\r\n      |    ^    |\r\n       \\  '-'  /\r\n        '-----'\r\n");
     kmain_puts("FREE INFORMATION FOR ALL SEXY GS\r\n");
@@ -361,6 +457,15 @@ void kernel64_main(u32 boot_magic, u32 boot_info) {
     kmain_puts("\r\nBoot info:  ");
     kmain_puthex(boot_info);
     kmain_puts("\r\n");
+    if (memory_result == 0) {
+        kmain_puts("PMM64: READY\r\n");
+        memory_report();
+    } else {
+        kmain_puts("PMM64: ERROR ");
+        kmain_putdec_signed(memory_result);
+        kmain_puts("\r\n");
+    }
+    kmain_puts("PROC64: READY (cooperative kernel tasks)\r\n");
     ps2_configure();
     kmain_puts("PS/2 keyboard: polling ready\r\n");
     kmain_puts("PS/2 mouse: ");
