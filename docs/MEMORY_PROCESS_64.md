@@ -8,7 +8,7 @@ Source: `kernel/memory64.c`; public API: `include/boot64_core.h`.
 
 The allocator uses 4-KiB frames and manages physical addresses below 4 GiB. This bound matches the current bootstrap's 4-GiB identity mapping and the 32-bit physical Multiboot2 information pointer.
 
-It parses the Multiboot2 information block and requires one valid memory-map tag (type 6), a version-0 entry layout, entries at least 24 bytes long, bounded tag sizes, aligned tag traversal, and a valid end tag. Only type-1 (available RAM) ranges become allocatable.
+It parses the Multiboot2 information block and requires one valid memory-map tag (type 6), a version-0 entry layout, entries at least 24 bytes and 8-byte aligned, bounded/aligned tag traversal, a final end tag, and NUL-terminated module strings. Only type-1 (available RAM) ranges become managed; non-available firmware ranges win if map entries overlap.
 
 Three bitmaps distinguish:
 - managed frames described as available RAM;
