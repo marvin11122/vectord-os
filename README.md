@@ -62,7 +62,7 @@ make ARCH=x86_64 smoke64
 
 The smoke test checks that GRUB reaches the x86-64 entry point and that the original Multiboot2 magic (`0x36D76289`) reaches the C kernel entry intact. It does not claim that every device driver or physical machine is tested.
 
-The build produces kernel ELF files under `build/`; ISO targets write their images to the repository root.
+The build produces kernel ELF files under `build/`; ISO targets write their images to the repository root. CI uploads both architecture outputs as downloadable workflow artifacts when the corresponding job passes.
 
 ## Run in QEMU
 
