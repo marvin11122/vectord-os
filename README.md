@@ -9,9 +9,9 @@ VECTORD OS is an experimental freestanding x86 operating-system project written 
 | Target | Build inputs | Current scope |
 |---|---|---|
 | `i386` (default) | `kernel/boot.asm` and the C source list in `Makefile` | Main integrated kernel target: boot, kernel services, drivers, graphics, networking, filesystems, and shell components |
-| `x86_64` | `kernel/boot64.asm` and `kernel/kernel64_main.c` | Separate Multiboot2 long-mode bridge/monitor with serial/VGA output, keyboard/mouse polling, and a small command loop |
+| `x86_64` | `kernel/boot64.asm`, `kernel/kernel64_main.c`, `kernel/memory64.c`, `kernel/proc64.c`, and `kernel/context64.asm` | Multiboot2 long-mode bootstrap, 4-KiB physical frame allocator, and cooperative ring-0 task scheduler with stack/context switching |
 
-The x86-64 target is **not yet a 64-bit port of the i386 kernel**. The Makefile currently lists only `kernel/kernel64_main.c` for that target; the broader driver, filesystem, network, graphics, and AI modules are not linked into it.
+The x86-64 target is **not yet a 64-bit port of the i386 kernel**. It now has an early physical frame allocator and cooperative kernel-task scheduler, but the broader driver, filesystem, network, graphics, userland, and AI modules are not linked into it. The scheduler is not preemptive and has no user-mode isolation.
 
 ## Build prerequisites
 
@@ -54,13 +54,13 @@ make clean
 make ARCH=x86_64 iso64
 ```
 
-Run the bounded QEMU boot smoke test (requires `qemu-system-x86_64` and GNU `timeout`):
+Run the bounded QEMU boot, frame-allocation, and cooperative scheduling smoke tests (requires `qemu-system-x86_64` and GNU `timeout`):
 
 ```sh
 make ARCH=x86_64 smoke64
 ```
 
-The smoke test checks that GRUB reaches the x86-64 entry point and that the original Multiboot2 magic (`0x36D76289`) reaches the C kernel entry intact. It does not claim that every device driver or physical machine is tested.
+The smoke test checks the Multiboot2 handoff, the physical frame allocator's identity-mapped read/write and double-free guard, and the expected alternating execution of two cooperative kernel tasks. It does not claim that every device driver or physical machine is tested.
 
 The build produces kernel ELF files under `build/`; ISO targets write their images to the repository root. CI uploads both architecture outputs as downloadable workflow artifacts when the corresponding job passes.
 
@@ -95,4 +95,4 @@ qemu-system-i386 -kernel build/vectord-kernel.elf -vga std -display gtk -serial 
 
 A GitHub Actions workflow is configured to build both targets and check their ELF/Multiboot headers and ISO outputs. The pull-request run is still pending a successful runner execution. A successful build validates compilation and packaging only; it does not establish that the OS boots correctly on every QEMU version or physical machine, nor that every listed subsystem is functional.
 
-See [the repository audit](docs/REPOSITORY_AUDIT_2026-11.md) for the initial scope and documentation-integrity notes.
+See [the repository audit](docs/REPOSITORY_AUDIT_2026-11.md), [the x86-64 boot handoff](docs/BOOT64_HANDOFF.md), and [the x86-64 memory/process core](docs/MEMORY_PROCESS_64.md) for implementation details and remaining limitations.
