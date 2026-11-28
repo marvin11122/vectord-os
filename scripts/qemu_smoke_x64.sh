@@ -49,7 +49,7 @@ required_markers=(
     "Boot magic: 0x0000000036D76289"
     "vectord64>"
     "PMM64: READY"
-    "FRAME TEST: PASS"
+    "FRAME TEST: PASS (identity map, allocate/free, double-free guard)"
     "PROC64: spawned alpha and beta"
     "task 1 tick 1"
     "task 2 tick 1"
@@ -63,4 +63,21 @@ for marker in "${required_markers[@]}"; do
     fi
 done
 
-echo "PASS: x86-64 kernel entered long mode and received the Multiboot2 handoff."
+last_line=0
+for marker in \
+    "task 1 tick 1" \
+    "task 2 tick 1" \
+    "task 1 tick 2" \
+    "task 2 tick 2" \
+    "task 1 tick 3" \
+    "task 2 tick 3"; do
+    line_number="$(grep -n -F "$marker" "$log_file" | head -n 1 | cut -d: -f1)"
+    if [[ -z "$line_number" || "$line_number" -le "$last_line" ]]; then
+        cat "$log_file"
+        echo "error: cooperative round-robin order failed at: $marker" >&2
+        exit 1
+    fi
+    last_line="$line_number"
+done
+
+echo "PASS: x86-64 memory allocator and cooperative task scheduler boot tests passed."
