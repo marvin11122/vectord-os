@@ -57,14 +57,15 @@ int main(void) {
 
     struct module_tag *module = (struct module_tag *)(p + 8 + m->size);
     module->type = 3;
-    module->size = 16;
+    module->size = 17;
+    ((unsigned char *)module)[16] = 0;
     module->start = 0x440000;
     module->end = 0x480000;
 
-    struct tag *end = (struct tag *)((unsigned char *)module + 16);
+    struct tag *end = (struct tag *)((unsigned char *)module + 24);
     end->type = 0;
     end->size = 8;
-    header[0] = 8 + m->size + 16 + 8;
+    header[0] = 8 + m->size + 24 + 8;
     header[1] = 0;
 
     int rc = boot64_memory_init((uint64_t)(uintptr_t)p, 0x400000, 0x420000);
