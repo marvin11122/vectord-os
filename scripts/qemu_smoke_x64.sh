@@ -4,7 +4,7 @@ set -euo pipefail
 
 iso_path="${1:-vectord-os64.iso}"
 qemu_bin="${QEMU:-qemu-system-x86_64}"
-timeout_seconds="${TIMEOUT_SECONDS:-12}"
+timeout_seconds="${TIMEOUT_SECONDS:-18}"
 
 if ! command -v "$qemu_bin" >/dev/null 2>&1; then
     echo "error: QEMU executable not found: $qemu_bin" >&2
@@ -23,7 +23,13 @@ log_file="$(mktemp)"
 trap 'rm -f "$log_file"' EXIT
 
 set +e
-timeout --signal=TERM --kill-after=2s "${timeout_seconds}s" \
+{
+    sleep 2
+    printf 'mem test\r'
+    sleep 1
+    printf 'proc demo\r'
+    sleep 1
+} | timeout --signal=TERM --kill-after=2s "${timeout_seconds}s" \
     "$qemu_bin" -machine pc -accel tcg -m 256M \
     -cdrom "$iso_path" -boot order=d -display none \
     -serial stdio -monitor none -no-reboot -no-shutdown \
@@ -42,6 +48,12 @@ required_markers=(
     "=== VECTORD OS 64-bit Mode ==="
     "Boot magic: 0x0000000036D76289"
     "vectord64>"
+    "PMM64: READY"
+    "FRAME TEST: PASS"
+    "PROC64: spawned alpha and beta"
+    "task 1 tick 1"
+    "task 2 tick 1"
+    "PROC64: demo complete"
 )
 for marker in "${required_markers[@]}"; do
     if ! grep -Fq "$marker" "$log_file"; then
