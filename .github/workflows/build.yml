@@ -63,6 +63,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential nasm grub-pc-bin xorriso qemu-system-x86
 
+      - name: Run native memory and scheduler tests
+        run: make host-test
+
       - name: Build bridge and validate Multiboot2 header
         shell: bash
         run: |
