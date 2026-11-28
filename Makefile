@@ -21,7 +21,7 @@ LDFLAGS_32 = -m elf_i386 -T kernel/linker.ld -nostdlib
 CFLAGS_64 = -m64 -msse2 -ffreestanding -fno-stack-protector -fno-builtin \
             -nostdlib -nostdinc -fno-exceptions -fno-unwind-tables \
             -fno-pie -fno-pic -Wall -Wextra -O2 -Iinclude \
-            -mcmodel=kernel -mno-red-zone
+            -mcmodel=small -mno-red-zone
 
 # 64-bit boot stage (32-bit code with Multiboot2, compiled as elf64)
 ASFLAGS_64_BOOT = -f elf64
@@ -45,6 +45,7 @@ else
 endif
 
 BUILD = build
+HOST_TEST_CFLAGS = -std=c11 -O2 -Wall -Wextra -Werror -m64 -mno-red-zone -Iinclude
 
 # Kernel source files (32-bit)
 KERNEL_C = kernel/kernel.c kernel/pci.c kernel/ata.c kernel/ahci.c \
@@ -56,7 +57,7 @@ KERNEL_C = kernel/kernel.c kernel/pci.c kernel/ata.c kernel/ahci.c \
            kernel/webserver.c kernel/vga_text.c
 
 # 64-bit specific source (minimal - only kernel64_main.c)
-KERNEL_C_64 = kernel/kernel64_main.c
+KERNEL_C_64 = kernel/kernel64_main.c kernel/memory64.c kernel/proc64.c
 
 # Object files (32-bit)
 KERNEL_O = $(patsubst kernel/%.c,$(BUILD)/%.o,$(KERNEL_C))
@@ -64,8 +65,9 @@ KERNEL_O_NO_KERNEL = $(filter-out $(BUILD)/kernel.o,$(KERNEL_O))
 
 # Object files (64-bit)
 KERNEL_O_64 = $(patsubst kernel/%.c,$(BUILD)/64/%.o,$(KERNEL_C_64))
+KERNEL_ASM_O_64 = $(BUILD)/64/context64.o
 
-.PHONY: all all32 all64 gui iso-gui iso iso64 run run-gui run-iso run64 run-iso64 clean
+.PHONY: all all32 all64 gui iso-gui iso iso64 run run-gui run-iso run64 run-iso64 smoke64 host-test clean
 
 # Select the architecture-specific default target
 ifeq ($(ARCH),x86_64)
@@ -107,13 +109,18 @@ $(BUILD)/64/boot64.o: kernel/boot64.asm | $(BUILD)
 	$(AS) $(ASFLAGS_64_BOOT) $< -o $@
 
 # 64-bit kernel C code
-$(BUILD)/64/%.o: kernel/%.c include/vecord.h | $(BUILD)
+$(BUILD)/64/%.o: kernel/%.c include/vecord.h include/boot64_core.h | $(BUILD)
 	@mkdir -p $(BUILD)/64
 	$(CC) $(CFLAGS_64) -c $< -o $@
 
-# Link boot64.o + kernel64_main.o as single 64-bit ELF
-$(BUILD)/vectord-kernel64.elf: $(BUILD)/64/boot64.o $(KERNEL_O_64) kernel/linker64.ld
-	$(LD) $(LDFLAGS_64) $(BUILD)/64/boot64.o $(KERNEL_O_64) -o $@
+# x86-64 context switch assembly
+$(BUILD)/64/context64.o: kernel/context64.asm | $(BUILD)
+	@mkdir -p $(BUILD)/64
+	$(AS) -f elf64 $< -o $@
+
+# Link boot stage, scheduler context switch, memory manager, and kernel entry
+$(BUILD)/vectord-kernel64.elf: $(BUILD)/64/boot64.o $(KERNEL_ASM_O_64) $(KERNEL_O_64) kernel/linker64.ld
+	$(LD) $(LDFLAGS_64) $(BUILD)/64/boot64.o $(KERNEL_ASM_O_64) $(KERNEL_O_64) -o $@
 	@echo "✓ 64-bit Kernel built: $@"
 
 # ISO builds
@@ -154,6 +161,23 @@ run-iso: iso
 
 run-iso64: iso64
 	qemu-system-x86_64 -cdrom vectord-os64.iso -boot d -m 64M -nographic -serial mon:stdio
+
+# Automated x86-64 boot smoke test (requires qemu-system-x86_64 and timeout)
+smoke64: iso64
+	bash ./scripts/qemu_smoke_x64.sh vectord-os64.iso
+
+# Native host tests for the x86-64 allocator and cooperative task core
+host-test: $(BUILD)/host-tests/test_memory64 $(BUILD)/host-tests/test_proc64
+	$(BUILD)/host-tests/test_memory64
+	$(BUILD)/host-tests/test_proc64
+
+$(BUILD)/host-tests/test_memory64: kernel/memory64.c tests/test_memory64_host.c include/boot64_core.h | $(BUILD)
+	@mkdir -p $(BUILD)/host-tests
+	$(CC) $(HOST_TEST_CFLAGS) kernel/memory64.c tests/test_memory64_host.c -o $@
+
+$(BUILD)/host-tests/test_proc64: kernel/proc64.c tests/test_proc64_host.c tests/context_switch64_host.S include/boot64_core.h | $(BUILD)
+	@mkdir -p $(BUILD)/host-tests
+	$(CC) $(HOST_TEST_CFLAGS) kernel/proc64.c tests/context_switch64_host.S tests/test_proc64_host.c -o $@
 
 # Convenience targets
 build32:
