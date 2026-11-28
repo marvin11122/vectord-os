@@ -21,7 +21,7 @@ LDFLAGS_32 = -m elf_i386 -T kernel/linker.ld -nostdlib
 CFLAGS_64 = -m64 -msse2 -ffreestanding -fno-stack-protector -fno-builtin \
             -nostdlib -nostdinc -fno-exceptions -fno-unwind-tables \
             -fno-pie -fno-pic -Wall -Wextra -O2 -Iinclude \
-            -mcmodel=kernel -mno-red-zone
+            -mcmodel=small -mno-red-zone
 
 # 64-bit boot stage (32-bit code with Multiboot2, compiled as elf64)
 ASFLAGS_64_BOOT = -f elf64
@@ -157,7 +157,7 @@ run-iso64: iso64
 
 # Automated x86-64 boot smoke test (requires qemu-system-x86_64 and timeout)
 smoke64: iso64
-	./scripts/qemu_smoke_x64.sh vectord-os64.iso
+	bash ./scripts/qemu_smoke_x64.sh vectord-os64.iso
 
 # Convenience targets
 build32:
