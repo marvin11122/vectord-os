@@ -65,7 +65,7 @@ KERNEL_O_NO_KERNEL = $(filter-out $(BUILD)/kernel.o,$(KERNEL_O))
 # Object files (64-bit)
 KERNEL_O_64 = $(patsubst kernel/%.c,$(BUILD)/64/%.o,$(KERNEL_C_64))
 
-.PHONY: all all32 all64 gui iso-gui iso iso64 run run-gui run-iso run64 run-iso64 clean
+.PHONY: all all32 all64 gui iso-gui iso iso64 run run-gui run-iso run64 run-iso64 smoke64 clean
 
 # Select the architecture-specific default target
 ifeq ($(ARCH),x86_64)
@@ -154,6 +154,10 @@ run-iso: iso
 
 run-iso64: iso64
 	qemu-system-x86_64 -cdrom vectord-os64.iso -boot d -m 64M -nographic -serial mon:stdio
+
+# Automated x86-64 boot smoke test (requires qemu-system-x86_64 and timeout)
+smoke64: iso64
+	./scripts/qemu_smoke_x64.sh vectord-os64.iso
 
 # Convenience targets
 build32:
