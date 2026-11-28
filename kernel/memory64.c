@@ -183,9 +183,7 @@ int boot64_memory_init(u64 multiboot_info, u64 kernel_start, u64 kernel_end) {
         if (end < entry->base) end = BOOT64_PHYS_LIMIT;
         if (end > BOOT64_PHYS_LIMIT) end = BOOT64_PHYS_LIMIT;
         if (entry->base < BOOT64_PHYS_LIMIT && end > entry->base) {
-            u64 before = memory_stats.usable_bytes;
             mark_usable_range(entry->base, end);
-            (void)before;
             ++memory_stats.usable_regions;
             if (end > memory_stats.max_physical_address)
                 memory_stats.max_physical_address = end;
