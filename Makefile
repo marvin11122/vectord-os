@@ -45,6 +45,7 @@ else
 endif
 
 BUILD = build
+HOST_TEST_CFLAGS = -std=c11 -O2 -Wall -Wextra -Werror -m64 -mno-red-zone -Iinclude
 
 # Kernel source files (32-bit)
 KERNEL_C = kernel/kernel.c kernel/pci.c kernel/ata.c kernel/ahci.c \
@@ -66,7 +67,7 @@ KERNEL_O_NO_KERNEL = $(filter-out $(BUILD)/kernel.o,$(KERNEL_O))
 KERNEL_O_64 = $(patsubst kernel/%.c,$(BUILD)/64/%.o,$(KERNEL_C_64))
 KERNEL_ASM_O_64 = $(BUILD)/64/context64.o
 
-.PHONY: all all32 all64 gui iso-gui iso iso64 run run-gui run-iso run64 run-iso64 smoke64 clean
+.PHONY: all all32 all64 gui iso-gui iso iso64 run run-gui run-iso run64 run-iso64 smoke64 host-test clean
 
 # Select the architecture-specific default target
 ifeq ($(ARCH),x86_64)
@@ -164,6 +165,19 @@ run-iso64: iso64
 # Automated x86-64 boot smoke test (requires qemu-system-x86_64 and timeout)
 smoke64: iso64
 	bash ./scripts/qemu_smoke_x64.sh vectord-os64.iso
+
+# Native host tests for the x86-64 allocator and cooperative task core
+host-test: $(BUILD)/host-tests/test_memory64 $(BUILD)/host-tests/test_proc64
+	$(BUILD)/host-tests/test_memory64
+	$(BUILD)/host-tests/test_proc64
+
+$(BUILD)/host-tests/test_memory64: kernel/memory64.c tests/test_memory64_host.c include/boot64_core.h | $(BUILD)
+	@mkdir -p $(BUILD)/host-tests
+	$(CC) $(HOST_TEST_CFLAGS) kernel/memory64.c tests/test_memory64_host.c -o $@
+
+$(BUILD)/host-tests/test_proc64: kernel/proc64.c tests/test_proc64_host.c tests/context_switch64_host.S include/boot64_core.h | $(BUILD)
+	@mkdir -p $(BUILD)/host-tests
+	$(CC) $(HOST_TEST_CFLAGS) kernel/proc64.c tests/context_switch64_host.S tests/test_proc64_host.c -o $@
 
 # Convenience targets
 build32:
