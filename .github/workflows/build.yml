@@ -41,6 +41,16 @@ jobs:
           test -s vectord-os.iso
           file vectord-os.iso
 
+      - name: Upload i386 build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vectord-i386
+          path: |
+            build/vectord-kernel.elf
+            vectord-os.iso
+          if-no-files-found: error
+          retention-days: 14
+
   x86_64:
     name: x86-64 bridge and ISO
     runs-on: ubuntu-latest
@@ -73,3 +83,13 @@ jobs:
 
       - name: QEMU boot smoke test
         run: make ARCH=x86_64 smoke64
+
+      - name: Upload x86-64 build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vectord-x86_64-bridge
+          path: |
+            build/vectord-kernel64.elf
+            vectord-os64.iso
+          if-no-files-found: error
+          retention-days: 14
