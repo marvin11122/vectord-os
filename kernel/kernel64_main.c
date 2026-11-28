@@ -365,12 +365,24 @@ static void memory_test(void) {
         kmain_puts("FRAME TEST: FAIL (no free frame)\n");
         return;
     }
-    kmain_puts("Frame allocated at ");
-    kmain_puthex(frame);
-    if (boot64_frame_free(frame) == 0) {
-        kmain_puts("\nFRAME TEST: PASS\n");
+
+    /* The bootstrap identity map must make this physical frame directly usable. */
+    volatile u64 *probe = (volatile u64 *)(unsigned long)frame;
+    u64 saved0 = probe[0];
+    u64 saved1 = probe[1];
+    probe[0] = 0x564543544F524436ULL;
+    probe[1] = 0x4D454D4F52595445ULL;
+    int memory_ok = probe[0] == 0x564543544F524436ULL &&
+                    probe[1] == 0x4D454D4F52595445ULL;
+    probe[0] = saved0;
+    probe[1] = saved1;
+
+    int free_result = boot64_frame_free(frame);
+    int double_free_result = boot64_frame_free(frame);
+    if (memory_ok && free_result == 0 && double_free_result == -4) {
+        kmain_puts("FRAME TEST: PASS (identity map, allocate/free, double-free guard)\n");
     } else {
-        kmain_puts("\nFRAME TEST: FAIL (free rejected)\n");
+        kmain_puts("FRAME TEST: FAIL (memory access or allocator invariant)\n");
     }
 }
 
