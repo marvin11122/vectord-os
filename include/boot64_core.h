@@ -2,8 +2,10 @@
 #define VECTORD_BOOT64_CORE_H
 
 typedef unsigned char u8;
+typedef unsigned short u16;
 typedef unsigned int u32;
 typedef unsigned long long u64;
+typedef int i32;
 
 #define BOOT64_PAGE_SIZE 4096ULL
 #define BOOT64_PHYS_LIMIT 0x100000000ULL
