@@ -45,13 +45,15 @@ int main(void) {
     uint32_t *header = (uint32_t *)p;
     struct mmap_tag *m = (struct mmap_tag *)(p + 8);
     m->type = 6;
-    m->size = 16 + 2 * sizeof(struct mmap_entry);
+    m->size = 16 + 3 * sizeof(struct mmap_entry);
     m->entry_size = sizeof(struct mmap_entry);
     m->entry_version = 0;
 
     struct mmap_entry *entries = (struct mmap_entry *)(p + 8 + 16);
     entries[0] = (struct mmap_entry){0, 0x400000, 2, 0};
     entries[1] = (struct mmap_entry){0x400000, 0xC00000, 1, 0};
+    /* Deliberately overlap an available range: reserved firmware wins. */
+    entries[2] = (struct mmap_entry){0x480000, 0x20000, 2, 0};
 
     struct module_tag *module = (struct module_tag *)(p + 8 + m->size);
     module->type = 3;
@@ -67,7 +69,7 @@ int main(void) {
 
     int rc = boot64_memory_init((uint64_t)(uintptr_t)p, 0x400000, 0x420000);
     const boot64_memory_stats_t *stats = boot64_memory_stats();
-    if (rc != 0 || !stats->ready || stats->map_entries != 2) {
+    if (rc != 0 || !stats->ready || stats->map_entries != 3) {
         printf("memory initialization failed: rc=%d entries=%u\n",
                rc, stats->map_entries);
         munmap(p, 4096);
@@ -75,16 +77,17 @@ int main(void) {
     }
 
     /* Allocate through the module reservation and ensure no module page leaks. */
-    uint64_t frames[128];
+    uint64_t frames[256];
     unsigned count = 0;
-    while (count < 128) {
+    while (count < 256) {
         uint64_t frame = boot64_frame_alloc();
         if (frame == 0 || frame >= 0x1000000 || (frame & 4095)) {
             puts("allocator returned an invalid frame");
             munmap(p, 4096);
             return 1;
         }
-        if (frame >= 0x440000 && frame < 0x480000) {
+        if ((frame >= 0x440000 && frame < 0x480000) ||
+            (frame >= 0x480000 && frame < 0x4A0000)) {
             printf("allocator returned reserved module frame %#llx\n",
                    (unsigned long long)frame);
             munmap(p, 4096);
