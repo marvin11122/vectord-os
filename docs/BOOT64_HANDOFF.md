@@ -56,8 +56,8 @@ This proves that the configured GRUB/Multiboot2 path reached the C kernel entry 
 
 ## Remaining architecture work
 
-- Parse and validate the Multiboot2 information tags and memory map.
-- Replace the temporary 0–4-GiB identity map with a physical memory manager and deliberate page permissions.
+- Replace the temporary 0–4-GiB identity map with a final page-table layout and deliberate page permissions.
+- Parse ACPI tables and refine the firmware memory map before adding device-specific memory regions.
 - Install a 64-bit GDT/TSS and IDT, exception handlers, and an interrupt-safe console path.
 - Add an architecture-neutral HAL and port subsystems incrementally.
 - Add QEMU tests for keyboard input, serial command execution, and deliberate fault handling.
