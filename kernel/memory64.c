@@ -190,6 +190,18 @@ int boot64_memory_init(u64 multiboot_info, u64 kernel_start, u64 kernel_end) {
         }
     }
 
+    /* A non-available map entry wins if firmware reports overlapping ranges. */
+    for (u32 i = 0; i < entry_count; ++i) {
+        const mb2_mmap_entry_t *entry =
+            (const mb2_mmap_entry_t *)(entry_bytes + ((u64)i * mmap_tag->entry_size));
+        if (entry->type == 1U || entry->length == 0ULL) continue;
+
+        u64 end = entry->base + entry->length;
+        if (end < entry->base) end = BOOT64_PHYS_LIMIT;
+        if (entry->base < BOOT64_PHYS_LIMIT && end > entry->base)
+            reserve_range(entry->base, end);
+    }
+
     /* Reserve the first MiB, kernel image/BSS, Multiboot2 handoff, and modules. */
     reserve_range(0ULL, 0x100000ULL);
     reserve_range(kernel_start, kernel_end);
