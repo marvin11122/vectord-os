@@ -118,12 +118,14 @@ int boot64_memory_init(u64 multiboot_info, u64 kernel_start, u64 kernel_end) {
     bitmap_fill(allocated_bitmap, 0xFF);
     bitmap_fill(reserved_bitmap, 0x00);
 
-    if (multiboot_info == 0 || multiboot_info >= BOOT64_PHYS_LIMIT) return -1;
+    if (multiboot_info == 0 || multiboot_info >= BOOT64_PHYS_LIMIT ||
+        (multiboot_info & 7ULL) != 0ULL) return -1;
     if (kernel_start >= kernel_end || kernel_end > BOOT64_PHYS_LIMIT) return -2;
 
     const volatile u32 *mbi_header = (const volatile u32 *)(unsigned long)multiboot_info;
     u32 total_size = mbi_header[0];
-    if (total_size < 16U || total_size > (16U * 1024U * 1024U)) return -3;
+    if (total_size < 16U || total_size > (16U * 1024U * 1024U) ||
+        (total_size & 7U) != 0U) return -3;
     if (multiboot_info + (u64)total_size > BOOT64_PHYS_LIMIT) return -4;
 
     u64 module_starts[MAX_MODULES];
@@ -139,7 +141,7 @@ int boot64_memory_init(u64 multiboot_info, u64 kernel_start, u64 kernel_end) {
         if (tag->size < 8U || cursor + (u64)tag->size > limit) return -5;
 
         if (tag->type == 0U) {
-            if (tag->size != 8U) return -6;
+            if (tag->size != 8U || cursor + 8ULL != limit) return -6;
             saw_end_tag = 1;
             break;
         }
@@ -150,25 +152,34 @@ int boot64_memory_init(u64 multiboot_info, u64 kernel_start, u64 kernel_end) {
             mmap_tag = (const mb2_mmap_tag_t *)tag;
         } else if (tag->type == 3U) {
             const mb2_module_tag_t *module = (const mb2_module_tag_t *)tag;
-            if (tag->size < 16U) return -9;
-            if (module_count >= MAX_MODULES) return -10;
-            if (module->module_end < module->module_start) return -11;
+            if (tag->size < 17U) return -9;
+            u32 module_name_terminated = 0U;
+            const u8 *module_name = (const u8 *)module + 16;
+            for (u32 j = 0; j < tag->size - 16U; ++j) {
+                if (module_name[j] == 0U) {
+                    module_name_terminated = 1U;
+                    break;
+                }
+            }
+            if (!module_name_terminated) return -10;
+            if (module_count >= MAX_MODULES) return -11;
+            if (module->module_end < module->module_start) return -12;
             module_starts[module_count] = module->module_start;
             module_ends[module_count] = module->module_end;
             ++module_count;
         }
 
         u64 next = (cursor + (u64)tag->size + 7ULL) & ~7ULL;
-        if (next <= cursor || next > limit) return -12;
+        if (next <= cursor || next > limit) return -13;
         cursor = next;
     }
 
-    if (!saw_end_tag || mmap_tag == (const mb2_mmap_tag_t *)0) return -13;
+    if (!saw_end_tag || mmap_tag == (const mb2_mmap_tag_t *)0) return -14;
     if (mmap_tag->entry_size < sizeof(mb2_mmap_entry_t) ||
-        mmap_tag->entry_version != 0U) return -14;
+        (mmap_tag->entry_size & 7U) != 0U || mmap_tag->entry_version != 0U) return -15;
 
     u32 payload_size = mmap_tag->size - 16U;
-    if (payload_size % mmap_tag->entry_size != 0U) return -15;
+    if (payload_size % mmap_tag->entry_size != 0U) return -16;
 
     u32 entry_count = payload_size / mmap_tag->entry_size;
     const u8 *entry_bytes = (const u8 *)mmap_tag + 16;
@@ -211,7 +222,7 @@ int boot64_memory_init(u64 multiboot_info, u64 kernel_start, u64 kernel_end) {
 
     recalculate_stats();
     if (memory_stats.usable_bytes == 0ULL || memory_stats.free_bytes == 0ULL)
-        return -16;
+        return -17;
 
     memory_initialized = 1;
     memory_stats.ready = 1;
