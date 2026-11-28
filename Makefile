@@ -56,7 +56,7 @@ KERNEL_C = kernel/kernel.c kernel/pci.c kernel/ata.c kernel/ahci.c \
            kernel/webserver.c kernel/vga_text.c
 
 # 64-bit specific source (minimal - only kernel64_main.c)
-KERNEL_C_64 = kernel/kernel64_main.c
+KERNEL_C_64 = kernel/kernel64_main.c kernel/memory64.c kernel/proc64.c
 
 # Object files (32-bit)
 KERNEL_O = $(patsubst kernel/%.c,$(BUILD)/%.o,$(KERNEL_C))
@@ -64,6 +64,7 @@ KERNEL_O_NO_KERNEL = $(filter-out $(BUILD)/kernel.o,$(KERNEL_O))
 
 # Object files (64-bit)
 KERNEL_O_64 = $(patsubst kernel/%.c,$(BUILD)/64/%.o,$(KERNEL_C_64))
+KERNEL_ASM_O_64 = $(BUILD)/64/context64.o
 
 .PHONY: all all32 all64 gui iso-gui iso iso64 run run-gui run-iso run64 run-iso64 smoke64 clean
 
@@ -107,13 +108,18 @@ $(BUILD)/64/boot64.o: kernel/boot64.asm | $(BUILD)
 	$(AS) $(ASFLAGS_64_BOOT) $< -o $@
 
 # 64-bit kernel C code
-$(BUILD)/64/%.o: kernel/%.c include/vecord.h | $(BUILD)
+$(BUILD)/64/%.o: kernel/%.c include/vecord.h include/boot64_core.h | $(BUILD)
 	@mkdir -p $(BUILD)/64
 	$(CC) $(CFLAGS_64) -c $< -o $@
 
-# Link boot64.o + kernel64_main.o as single 64-bit ELF
-$(BUILD)/vectord-kernel64.elf: $(BUILD)/64/boot64.o $(KERNEL_O_64) kernel/linker64.ld
-	$(LD) $(LDFLAGS_64) $(BUILD)/64/boot64.o $(KERNEL_O_64) -o $@
+# x86-64 context switch assembly
+$(BUILD)/64/context64.o: kernel/context64.asm | $(BUILD)
+	@mkdir -p $(BUILD)/64
+	$(AS) -f elf64 $< -o $@
+
+# Link boot stage, scheduler context switch, memory manager, and kernel entry
+$(BUILD)/vectord-kernel64.elf: $(BUILD)/64/boot64.o $(KERNEL_ASM_O_64) $(KERNEL_O_64) kernel/linker64.ld
+	$(LD) $(LDFLAGS_64) $(BUILD)/64/boot64.o $(KERNEL_ASM_O_64) $(KERNEL_O_64) -o $@
 	@echo "✓ 64-bit Kernel built: $@"
 
 # ISO builds
