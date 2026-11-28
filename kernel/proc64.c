@@ -110,7 +110,7 @@ void proc64_yield(void) {
 
     u32 next = 0U;
     for (u32 offset = 1; offset < PROC64_MAX_TASKS; ++offset) {
-        u32 candidate = 1U + ((round_robin_cursor + offset) % (PROC64_MAX_TASKS - 1U));
+        u32 candidate = 1U + ((round_robin_cursor + offset - 1U) % (PROC64_MAX_TASKS - 1U));
         if (tasks[candidate].state == PROC64_READY) {
             next = candidate;
             break;
